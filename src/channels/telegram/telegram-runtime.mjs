@@ -1416,6 +1416,7 @@ export class TelegramBotClient {
           chatId: target.chatId,
           messageId,
           text: block.text,
+          ...(traceMarkup ? { replyMarkup: traceMarkup } : {}),
           signal: this.#signal,
         });
         return deliveryResult('text-fallback', [String(messageId)]);
@@ -1426,6 +1427,25 @@ export class TelegramBotClient {
         richMessage: { markdown: toTelegramRichMarkdown(block.text) },
         signal: this.#signal,
       });
+      // `editMessageText` replaces the keyboard unless one is supplied; a rich
+      // message cannot carry one in the same call, so restore it separately.
+      if (traceMarkup) {
+        try {
+          await this.#api.editMessageReplyMarkup({
+            chatId: target.chatId,
+            messageId,
+            replyMarkup: traceMarkup,
+            signal: this.#signal,
+          });
+        } catch (error) {
+          if (!isMessageNotModified(error)) {
+            this.#logger?.warn?.(
+              '[dsh-im:telegram] unable to keep the Check keyboard on a rich progress frame:',
+              error,
+            );
+          }
+        }
+      }
       return deliveryResult('telegram-rich-draft', [String(messageId)]);
     };
     // One message rewritten in place means a row of identical "Using bash"
