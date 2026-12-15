@@ -234,6 +234,72 @@ test('recoverAssistantTextByPromptRpcId returns pending, ready and missing state
   })).status, 'missing');
 });
 
+test('recovery reads the turn that owns the prompt, not the next turn', async () => {
+  const events = [
+    { seq: 1, type: 'turn/start', data: { turn: 6 } },
+    { seq: 2, type: 'user/message', data: { source: { kind: 'user', rpcId: PROMPT_ID } } },
+    {
+      seq: 3,
+      type: 'assistant/message',
+      data: { turn: 6, message: { content: [{ type: 'text', text: 'ответ шестого хода' }] } },
+    },
+    { seq: 4, type: 'turn/end', data: { turn: 6, reason: { kind: 'completed' } } },
+    { seq: 5, type: 'turn/start', data: { turn: 7 } },
+    { seq: 6, type: 'user/message', data: { source: { kind: 'user', rpcId: 'im-next' } } },
+    {
+      seq: 7,
+      type: 'assistant/message',
+      data: { turn: 7, message: { content: [{ type: 'text', text: 'ответ седьмого хода' }] } },
+    },
+    { seq: 8, type: 'turn/end', data: { turn: 7, reason: { kind: 'completed' } } },
+  ];
+  const session = {
+    readHistory: async () => ({ events: events.map((event) => ({ event })), hasMore: false }),
+  };
+  const state = await recoverAssistantTextByPromptRpcId({ session, promptRpcId: PROMPT_ID });
+  assert.equal(state.status, 'ready');
+  assert.equal(state.turn, 6);
+  assert.equal(state.text, 'ответ шестого хода');
+});
+
+test('a prompt whose turn/start is on an older page still finds its own turn', async () => {
+  const pages = [
+    [
+      { seq: 6, type: 'turn/start', data: { turn: 7 } },
+      { seq: 7, type: 'user/message', data: { source: { kind: 'user', rpcId: 'im-next' } } },
+      {
+        seq: 8,
+        type: 'assistant/message',
+        data: { turn: 7, message: { content: [{ type: 'text', text: 'ответ седьмого хода' }] } },
+      },
+      { seq: 9, type: 'turn/end', data: { turn: 7, reason: { kind: 'completed' } } },
+    ],
+    [
+      { seq: 2, type: 'user/message', data: { source: { kind: 'user', rpcId: PROMPT_ID } } },
+      {
+        seq: 3,
+        type: 'assistant/message',
+        data: { turn: 6, message: { content: [{ type: 'text', text: 'ответ шестого хода' }] } },
+      },
+      { seq: 4, type: 'turn/end', data: { turn: 6, reason: { kind: 'completed' } } },
+    ],
+    [{ seq: 1, type: 'turn/start', data: { turn: 6 } }],
+  ];
+  let calls = 0;
+  const session = {
+    readHistory: async () => {
+      const events = pages[Math.min(calls, pages.length - 1)];
+      calls += 1;
+      return { events: events.map((event) => ({ event })), hasMore: calls < pages.length };
+    },
+  };
+  const state = await recoverAssistantTextByPromptRpcId({ session, promptRpcId: PROMPT_ID });
+  assert.equal(state.status, 'ready');
+  assert.equal(state.turn, 6);
+  assert.equal(state.text, 'ответ шестого хода');
+  assert.equal(calls, 3, 'the missing turn/start pulls one more page');
+});
+
 test('with thinking traces off, the progress placeholder still carries the Check button', async () => {
   const opened = [];
   const promptIds = [];

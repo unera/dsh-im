@@ -111,15 +111,38 @@ export async function recoverAssistantTextByTimestamp({
  * `pending` means the turn has not ended yet, which is the normal answer to a
  * button pressed mid-turn: the reply does not exist yet.
  */
-function promptTurnState(events, promptRpcId) {
+function promptTurnState(events, promptRpcId, { hasEarlier = false } = {}) {
   const ordered = [...events].sort((left, right) => left.seq - right.seq);
   const submitted = ordered.find((event) => event?.type === 'user/message'
     && event.data?.source?.rpcId === promptRpcId);
   // `absent` means the prompt is not in this window: page further back.
   if (!submitted) return { status: 'absent' };
-  const start = ordered.find((event) => event.seq > submitted.seq
+  // DSH writes `turn/start` before the user message that starts the turn, so
+  // the prompt belongs to the turn already open when it was recorded. Looking
+  // only at the next `turn/start` would match the next turn's answer.
+  const startsBefore = ordered.filter((event) => event.seq < submitted.seq
     && event.type === 'turn/start'
     && Number.isSafeInteger(event.data?.turn));
+  let start = null;
+  for (let index = startsBefore.length - 1; index >= 0; index -= 1) {
+    const candidate = startsBefore[index];
+    const endedBefore = ordered.some((event) => event.seq < submitted.seq
+      && event.type === 'turn/end'
+      && event.data?.turn === candidate.data.turn);
+    if (!endedBefore) {
+      start = candidate;
+      break;
+    }
+  }
+  if (!start) {
+    // A turn that started on an older page must not be replaced by the next
+    // turn: inspect the earlier page before using the legacy order below.
+    if (hasEarlier) return { status: 'earlier' };
+    // Older ledgers wrote the user message before its `turn/start`.
+    start = ordered.find((event) => event.seq > submitted.seq
+      && event.type === 'turn/start'
+      && Number.isSafeInteger(event.data?.turn)) ?? null;
+  }
   if (!start) return { status: 'pending' };
   const turn = start.data.turn;
   const end = ordered.find((event) => event.seq > start.seq
@@ -187,7 +210,15 @@ export async function recoverAssistantTextByPromptRpcId({
       events.set(event.seq, event);
       oldestSeq = Math.min(oldestSeq, event.seq);
     }
-    const state = promptTurnState([...events.values()], promptRpcId);
+    let state = promptTurnState([...events.values()], promptRpcId, { hasEarlier: page.hasMore });
+    if (state.status === 'earlier') {
+      if (page.hasMore && Number.isFinite(oldestSeq) && oldestSeq !== beforeSeq
+        && pageIndex + 1 < maxPages) {
+        beforeSeq = oldestSeq;
+        continue;
+      }
+      state = promptTurnState([...events.values()], promptRpcId, { hasEarlier: false });
+    }
     if (state.status !== 'absent') return state;
     if (!page.hasMore || !Number.isFinite(oldestSeq) || oldestSeq === beforeSeq) {
       return { status: 'missing' };
