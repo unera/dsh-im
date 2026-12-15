@@ -1182,7 +1182,7 @@ export class TelegramBotClient {
     return this.#sendRich(target, createTextDeliveryBlock(value));
   }
 
-  async openDeliveryStream(target) {
+  async openDeliveryStream(target, { traceMarkup = null } = {}) {
     // Real messages keep the Android composer available for /stop and /steer;
     // private-chat Rich Drafts can block sending for the whole turn (#276).
     const placeholder = await this.#api.sendMessage({
@@ -1190,6 +1190,7 @@ export class TelegramBotClient {
       text: t('正在处理…'),
       replyToMessageId: target.replyToMessageId,
       messageThreadId: target.messageThreadId,
+      ...(traceMarkup ? { replyMarkup: traceMarkup } : {}),
       signal: this.#signal,
     });
     const messageId = placeholder?.message_id;

@@ -14,8 +14,8 @@ This file records the notable changes in each dsh-im release. Its format follows
 - 投递失败通知带两个按钮：「重新发送」把没能送达的那条回复按原样再发一次，「删除」清掉这条通知本身。只在渠道支持内联键盘且失败类型是发送本身（`CHANNEL_DELIVERY_UNCERTAIN` / `CHANNEL_DELIVERY`）时出现；回复正文留在进程内存里（最多 20 条），所以 `callback_data` 不会超长，重启后按钮会提示「已失效」。重发再次失败时按钮保留，可以再按一次；成功后通知被改写成回执并清空键盘。
   The delivery-failure notice carries two buttons: **Resend** sends the undelivered reply once more exactly as it was, **Delete** removes the notice itself. They appear only where the channel has an inline keyboard and the failure is the send itself (`CHANNEL_DELIVERY_UNCERTAIN` / `CHANNEL_DELIVERY`); the reply body is kept in process memory (at most 20 notices), so `callback_data` stays short, and after a restart a press reports that the notice is no longer valid. A resend that fails again keeps both buttons pressable; a successful one rewrites the notice into a receipt and clears the keyboard.
 
-- Telegram 思考帧新增可选的「检查」按钮（`thinkingCheckButton`，默认关闭）：开启后每一条思考帧都带按钮；进行中按下不做任何事，该轮结束后按下会把这一帧原地替换成该轮最后一条助手回复并清除键盘。
-  Telegram thinking-trace frames gain an optional Check button (`thinkingCheckButton`, off by default): when enabled every trace frame carries it; a press while the turn is still running does nothing, and once the turn has ended it replaces that frame in place with the turn's last assistant message and clears its keyboard.
+- Telegram 思考帧和进度占位消息新增可选的「检查」按钮（`thinkingCheckButton`，默认关闭）：开启后每一帧都带按钮；进行中按下不做任何事，该轮结束后按下会把这一帧原地替换成该轮最后一条助手回复并清除键盘。
+  Telegram thinking-trace frames and the progress placeholder gain an optional Check button (`thinkingCheckButton`, off by default): when enabled every cadence frame carries it; a press while the turn is still running does nothing, and once the turn has ended it replaces that frame in place with the turn's last assistant message and clears its keyboard.
 
 ### Fixed / 修复
 

@@ -233,3 +233,56 @@ test('recoverAssistantTextByPromptRpcId returns pending, ready and missing state
     promptRpcId: PROMPT_ID,
   })).status, 'missing');
 });
+
+test('with thinking traces off, the progress placeholder still carries the Check button', async () => {
+  const opened = [];
+  const promptIds = [];
+  const events = historyEvents();
+  const bridge = new TextHarnessBridge({
+    descriptor: { key: 'telegram', label: 'Telegram' },
+    state: stateFixture(),
+    status: createTextBridgeStatus(),
+    thinkingTraces: false,
+    thinkingCheckButton: true,
+    bot: {
+      sendText: async () => ({ providerMessageIds: ['500'] }),
+      openDeliveryStream: async (_target, options) => {
+        opened.push(options);
+        return {
+          presentation: 'telegram-delivery',
+          keepalive: true,
+          providerMessageIds: ['4242'],
+          update: async () => {},
+          finish: async () => ({ providerMessageIds: ['700'], deliveryOutcome: 'sent' }),
+          cancel: () => {},
+          fail: async () => ({ providerMessageIds: [], deliveryOutcome: 'failed' }),
+        };
+      },
+      sendInteractionCard: async () => ({ providerMessageIds: ['4242'] }),
+      answerInteractionCallback: async () => {},
+    },
+    harness: {
+      sessionExists: async () => false,
+      createSession: async () => 'session-check',
+      newPromptRpcId: () => PROMPT_ID,
+      workspaceSession: () => ({
+        sessionExists: async () => true,
+        readHistory: async () => ({ events: events.map((event) => ({ event })), hasMore: false }),
+        ask: async (_prompt, options = {}) => {
+          promptIds.push(options.promptRpcId);
+          return 'ответ модели';
+        },
+      }),
+      ask: async () => 'ответ модели',
+    },
+    logger: { warn() {}, error() {} },
+  });
+
+  await bridge.accept(message('check-placeholder', '执行'));
+
+  assert.deepEqual(opened[0].traceMarkup.inline_keyboard, [[{
+    text: '检查',
+    callback_data: `cad|${PROMPT_ID}`,
+  }]]);
+  assert.equal(promptIds.at(-1), PROMPT_ID, 'the placeholder turn keeps its prompt id');
+});

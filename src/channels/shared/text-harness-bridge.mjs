@@ -1319,7 +1319,7 @@ export class TextHarnessBridge {
       await this.#bot.sendTyping?.(target).catch((error) => {
         this.#logger.warn?.(`[dsh-im:${this.#descriptor.key}] typing indicator failed:`, error);
       });
-      if (this.#thinkingTraces && this.#thinkingCheckButton) {
+      if (this.#thinkingCheckButton) {
         cadencePromptId = this.#cadenceCheckPromptId();
       }
       if (this.#thinkingTraces && typeof this.#bot.openThinkingStream === 'function') {
@@ -1340,7 +1340,10 @@ export class TextHarnessBridge {
       if (!stream) {
         if (typeof this.#bot.openDeliveryStream === 'function') {
           try {
-            stream = await this.#bot.openDeliveryStream(this.#turnDeliveryTarget(target, conversationKey));
+            stream = await this.#bot.openDeliveryStream(
+              this.#turnDeliveryTarget(target, conversationKey),
+              cadencePromptId ? { traceMarkup: this.#cadenceCheckMarkup(cadencePromptId) } : undefined,
+            );
             semanticStream = true;
           } catch (error) {
             this.#logger.warn?.(
