@@ -183,8 +183,8 @@ if (client.includes('settings.plugins.tab') || clientSources.includes('settings.
 // The context editor contains one switch template and one mapped field-input
 // template; the delivery target adds one ordinary checkbox template; the
 // delivery-target picker adds one checkbox template mapped over suggestions.
-// Telegram thinking-traces block adds two ordinary checkbox templates (traces
-// and frame numbering). General settings adds three switch templates for
+// Telegram thinking-traces block adds three ordinary checkbox templates (traces,
+// frame numbering and the Check button). General settings adds three switch templates for
 // shared reply content, Feishu panel preferences and QQ voice messages.
 // Conversation-directory settings adds one
 // switch template reused for the bot override and channel default. The Delivery
@@ -218,7 +218,7 @@ const otherClientSources = clientSources
 if (/role:\s*["']switch|type:\s*["']checkbox/.test(otherClientSources)
   || (deliverySettingsSource.match(/type:\s*["']checkbox["']/g) ?? []).length !== 2
   || /role:\s*["']switch["']/u.test(deliverySettingsSource)
-  || (thinkingTracesSource.match(/type:\s*["']checkbox["']/g) ?? []).length !== 2
+  || (thinkingTracesSource.match(/type:\s*["']checkbox["']/g) ?? []).length !== 3
   || /role:\s*["']switch["']/u.test(thinkingTracesSource)
   || (botGeneralSettingsSource.match(/type:\s*["']checkbox["']/g) ?? []).length !== 3
   || (botGeneralSettingsSource.match(/role:\s*["']switch["']/g) ?? []).length !== 3
@@ -231,8 +231,8 @@ if (/role:\s*["']switch|type:\s*["']checkbox/.test(otherClientSources)
   || (channelProxyToggleSource.match(/type:\s*["']checkbox["']/g) ?? []).length !== 1
   || /role:\s*["']switch["']/u.test(channelProxyToggleSource)
   || (client.match(/role:\s*["']switch["']/g) ?? []).length !== 5
-  || (client.match(/type:\s*["']checkbox["']/g) ?? []).length !== 14) {
-  throw new Error('checkable inputs must be limited to context enhancement, Session sync, email settings, Telegram thinking traces, Feishu panel settings, QQ voice, reply content, conversation-directory settings, the delivery-target picker, the Delivery tab, and the per-channel proxy section');
+  || (client.match(/type:\s*["']checkbox["']/g) ?? []).length !== 15) {
+  throw new Error('checkable inputs must be limited to context enhancement, Session sync, email settings, Telegram thinking traces, Feishu panel settings, QQ voice, reply content, conversation-directory settings, the delivery-target picker, the Delivery tab, the per-channel proxy section, and the Check button on thinking-trace frames');
 }
 if (!host.includes('bot.voice.set') || !client.includes('bot.voice.set')
   || !host.includes('src/channels/qq/voice-worker.mjs')) {
