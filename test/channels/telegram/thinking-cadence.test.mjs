@@ -770,12 +770,15 @@ test('replaceMessage rewrites a frame in place and clears its keyboard', async (
 
 test('the progress placeholder is created with the Check keyboard', async () => {
   const calls = [];
+  const edits = [];
+  const markupEdits = [];
   const api = {
     sendMessage: async (params) => {
       calls.push(params);
       return { message_id: 501 };
     },
-    editMessageText: async () => {},
+    editMessageText: async (params) => { edits.push(params); },
+    editMessageReplyMarkup: async (params) => { markupEdits.push(params); },
   };
   const client = new TelegramBotClient({ api, signal: undefined, logger: quietLogger });
   const traceMarkup = {
@@ -783,6 +786,13 @@ test('the progress placeholder is created with the Check keyboard', async () => 
   };
   const stream = await client.openDeliveryStream({ chatId: 42 }, { traceMarkup });
   await stream.update({ kind: 'text', text: '正在使用bash…', format: 'plain' });
+  await stream.update({ kind: 'text', text: 'Собираю результат…', format: 'plain' });
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].replyMarkup, traceMarkup);
+  assert.equal(edits.length, 2, 'both cadence frames look like text messages');
+  assert.deepEqual(edits.map((edit) => edit.replyMarkup), [traceMarkup, traceMarkup],
+    'every later frame keeps the Check keyboard');
+  await stream.update({ kind: 'text', text: '**иногда** markdown', format: 'markdown' });
+  assert.deepEqual(markupEdits.at(-1).replyMarkup, traceMarkup,
+    'a rich frame restores the keyboard separately');
 });
