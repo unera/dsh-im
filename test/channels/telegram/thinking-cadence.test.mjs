@@ -767,3 +767,22 @@ test('replaceMessage rewrites a frame in place and clears its keyboard', async (
   assert.equal(edits[0].messageId, 77);
   assert.equal(edits[0].richMessage.markdown, '**готовый ответ**');
 });
+
+test('the progress placeholder is created with the Check keyboard', async () => {
+  const calls = [];
+  const api = {
+    sendMessage: async (params) => {
+      calls.push(params);
+      return { message_id: 501 };
+    },
+    editMessageText: async () => {},
+  };
+  const client = new TelegramBotClient({ api, signal: undefined, logger: quietLogger });
+  const traceMarkup = {
+    inline_keyboard: [[{ text: 'Проверить', callback_data: 'cad|im-cadence-1' }]],
+  };
+  const stream = await client.openDeliveryStream({ chatId: 42 }, { traceMarkup });
+  await stream.update({ kind: 'text', text: '正在使用bash…', format: 'plain' });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].replyMarkup, traceMarkup);
+});
